@@ -1,13 +1,22 @@
 FROM nginx:alpine
 
+# 定义环境变量（可通过docker run -e 覆盖，必填项需启动时指定）
+    # 证书续订检查间隔（24小时）
+ENV RENEW_INTERVAL="86400"
+
 # 安装certbot
-RUN apk add --no-cache certbot
+RUN apk add --no-cache \
+    certbot \
+    certbot-nginx \
+    bash \
+    tzdata \
+    && rm -rf /var/cache/apk/*
 
 # 创建证书续订脚本
 RUN echo '#!/bin/sh\n\
 while true; do\n\
   certbot renew --quiet --post-hook "nginx -s reload"\n\
-  sleep 86400\n\
+  sleep $(( RANDOM % 1800 + ${RENEW_INTERVAL} ))\n\
 done' > /usr/local/bin/certbot-renew.sh && \
     chmod +x /usr/local/bin/certbot-renew.sh
 
