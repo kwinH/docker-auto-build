@@ -1,0 +1,108 @@
+# 工作流名称：构建并推送Docker镜像
+name: Build and Publish Docker Image
+
+# 触发条件：
+# - 推送到main分支
+# - 推送v*格式的标签（如v1.0.0）
+# - 对main分支的PR请求
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+
+# 环境变量定义（动态控制，不写死）
+env:
+  REGISTRY: ghcr.io  # 容器注册表（GitHub Container Registry）
+  IMAGE_NAME: ${{ vars.IMAGE_NAME || github.repository }}  # 优先使用仓库变量（Variables）中定义的 IMAGE_NAME，否则默认使用仓库名（owner/repo）
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest  # 使用最新Ubuntu环境
+    # 权限配置：读取代码，写入packages（用于推送镜像）
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # 1. 检出当前代码仓库
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 拉取完整历史，确保元数据生成正确
+
+      # 2. 设置QEMU模拟器（支持多平台构建，如arm64）
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: all  # 支持所有常见平台
+
+      # 3. 配置Docker Buildx（增强版构建工具，支持多平台/缓存等）
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          version: latest  # 使用最新版Buildx
+          driver-opts: image=moby/buildkit:latest  # 使用最新BuildKit引擎，提升构建性能
+
+      # 4. 登录Docker Hub（仅在非PR事件时执行，PR时不推送）
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}  # Docker Hub用户名（存储在仓库secrets中）
+          password: ${{ secrets.DOCKER_PASSWORD }}  # Docker Hub密码/令牌（存储在仓库secrets中）
+
+      # 5. 登录GitHub Container Registry（GHCR）
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}  # 使用前面定义的REGISTRY变量
+          username: ${{ github.actor }}  # 当前GitHub用户（自动获取）
+          password: ${{ secrets.GITHUB_TOKEN }}  # 自动生成的GitHub令牌，有仓库权限
+
+      # 6. 提取镜像元数据（自动生成标签和标签）
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          # 镜像仓库列表：同时推送到Docker Hub和GHCR
+          images: |
+            ${{ secrets.DOCKER_USERNAME }}/${{ github.event.repository.name }}  # Docker Hub路径（用户名/仓库名）
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}  # GHCR路径（注册表/仓库名，使用环境变量）
+          # 标签生成规则：
+          tags: |
+            type=semver,pattern={{version}}  # 标签推送时：v1.0.0 → 1.0.0
+            type=semver,pattern={{major}}.{{minor}}  # 标签推送时：v1.0.0 → 1.0
+            type=ref,event=branch  # 分支推送时：main → main
+            type=ref,event=pr,pattern=pr-{{pr}}  # PR时：pr-123
+            type=sha,format=short  # commit SHA：abc123
+
+      # 7. 构建并推送Docker镜像
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .  # 构建上下文为当前目录
+          file: ./Dockerfile  # Dockerfile路径（可根据实际修改）
+          platforms: linux/amd64,linux/arm64  # 构建x86和arm64平台镜像
+          push: ${{ github.event_name != 'pull_request' }}  # PR时不推送，其他事件推送
+          tags: ${{ steps.meta.outputs.tags }}  # 使用元数据步骤生成的标签
+          labels: ${{ steps.meta.outputs.labels }}  # 使用元数据步骤生成的标签
+          # 缓存配置（加速后续构建）
+          cache-from: |
+            type=gha  # 复用GitHub Actions缓存
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache  # 复用 registry 缓存
+          cache-to: |
+            type=gha,mode=max  # 最大化缓存GitHub Actions缓存
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache,mode=max  # 推送缓存到registry
+
+      # 8. 验证推送的镜像（仅在非PR事件时执行）
+      - name: Inspect pushed image
+        if: github.event_name != 'pull_request'
+        run: |
+          # 检查镜像元数据是否存在
+          docker buildx imagetools inspect ${{ steps.meta.outputs.tags }}
