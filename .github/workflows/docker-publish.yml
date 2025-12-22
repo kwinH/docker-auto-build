@@ -1,3 +1,5 @@
+
+
 # 工作流名称：构建并推送Docker镜像
 name: Build and Publish Docker Image
 
@@ -112,4 +114,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           # 检查镜像元数据是否存在
-          docker buildx imagetools inspect ${{ steps.meta.outputs.tags }}
+          echo "Inspecting pushed images: ${{ steps.meta.outputs.tags }}"
+          # 使用第一个标签进行检查
+          first_tag=$(echo ${{ steps.meta.outputs.tags }} | head -n 1)
+          docker buildx imagetools inspect $first_tag
