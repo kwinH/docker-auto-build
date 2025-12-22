@@ -19,6 +19,7 @@ on:
 env:
   REGISTRY: ghcr.io  # 容器注册表（GitHub Container Registry）
   GITHUB_REPOSITORY: ${{ github.repository }}
+  GITHUB_REPOSITORY_LOWERCASE: ${{ github.repository_owner_lowercase }}/${{ github.event.repository.name }}
   IMAGE_NAME: ${{ vars.IMAGE_NAME || github.event.repository.name }}  # 优先使用仓库变量（Variables）中定义的 IMAGE_NAME，否则默认使用仓库名
 
 jobs:
@@ -96,10 +97,10 @@ jobs:
           # 缓存配置（加速后续构建）
           cache-from: |
             type=gha  # 复用GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}:cache  # 复用 registry 缓存
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY_LOWERCASE }}:cache  # 复用 registry 缓存
           cache-to: |
             type=gha,mode=max  # 最大化缓存GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}:cache,mode=max  # 推送缓存到registry
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY_LOWERCASE }}:cache,mode=max  # 推送缓存到registry
 
       # 8. 验证推送的镜像（仅在非PR事件时执行）
       - name: Inspect pushed image
