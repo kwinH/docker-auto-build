@@ -73,7 +73,7 @@ jobs:
         with:
           # 镜像仓库列表：同时推送到Docker Hub和GHCR
           images: |
-            ${{ secrets.DOCKER_USERNAME }}/${{ IMAGE_NAME }}  # Docker Hub路径（用户名/仓库名）
+            ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}  # Docker Hub路径（用户名/仓库名）
             ${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}  # GHCR路径（注册表/仓库名，使用环境变量）
           # 标签生成规则：
           tags: |
