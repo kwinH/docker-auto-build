@@ -73,7 +73,7 @@ jobs:
           # 镜像仓库列表：同时推送到Docker Hub和GHCR
           images: |
             ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}  # Docker Hub路径（用户名/仓库名）
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}  # GHCR路径（注册表/仓库名，使用环境变量）
+            ${{ env.REGISTRY }}/${{ github.repository }}  # GHCR路径（注册表/仓库名，使用环境变量）
           # 标签生成规则：
           tags: |
             type=semver,pattern={{version}}  # 标签推送时：v1.0.0 → 1.0.0
@@ -95,7 +95,8 @@ jobs:
           # 缓存配置（加速后续构建）
           cache-from: |
             type=gha  # 复用GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache  # 复用 registry 缓存
+            type=registry,ref=${{ env.REGISTRY }}/${{ github.repository }}:cache  # 复用 registry 缓存
           cache-to: |
             type=gha,mode=max  # 最大化缓存GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache,mode=max  # 推送缓存到registry
+            type=registry,ref=${{ env.REGISTRY }}/${{ github.repository }}:cache,mode=max  # 推送缓存到registry
+            
