@@ -18,7 +18,8 @@ on:
 # 环境变量定义（动态控制，不写死）
 env:
   REGISTRY: ghcr.io  # 容器注册表（GitHub Container Registry）
-  IMAGE_NAME: ${{ vars.IMAGE_NAME || github.repository }}  # 优先使用仓库变量（Variables）中定义的 IMAGE_NAME，否则默认使用仓库名（owner/repo）
+  GITHUB_REPOSITORY: ${{ github.repository }}
+  IMAGE_NAME: ${{ vars.IMAGE_NAME || github.event.repository.name }}  # 优先使用仓库变量（Variables）中定义的 IMAGE_NAME，否则默认使用仓库名
 
 jobs:
   build-and-push:
@@ -72,8 +73,8 @@ jobs:
         with:
           # 镜像仓库列表：同时推送到Docker Hub和GHCR
           images: |
-            ${{ secrets.DOCKER_USERNAME }}/${{ github.event.repository.name }}  # Docker Hub路径（用户名/仓库名）
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}  # GHCR路径（注册表/仓库名，使用环境变量）
+            ${{ secrets.DOCKER_USERNAME }}/${{ IMAGE_NAME }}  # Docker Hub路径（用户名/仓库名）
+            ${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}  # GHCR路径（注册表/仓库名，使用环境变量）
           # 标签生成规则：
           tags: |
             type=semver,pattern={{version}}  # 标签推送时：v1.0.0 → 1.0.0
@@ -95,10 +96,10 @@ jobs:
           # 缓存配置（加速后续构建）
           cache-from: |
             type=gha  # 复用GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache  # 复用 registry 缓存
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}:cache  # 复用 registry 缓存
           cache-to: |
             type=gha,mode=max  # 最大化缓存GitHub Actions缓存
-            type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:cache,mode=max  # 推送缓存到registry
+            type=registry,ref=${{ env.REGISTRY }}/${{ env.GITHUB_REPOSITORY }}:cache,mode=max  # 推送缓存到registry
 
       # 8. 验证推送的镜像（仅在非PR事件时执行）
       - name: Inspect pushed image
