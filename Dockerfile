@@ -23,7 +23,7 @@ mkdir -p /var/log/certbot
 
 while true; do
   # 引用脚本内的变量进行日志写入
-  certbot renew --verbosity 2 --post-hook "nginx -s reload" >> ${CERTBOT_LOG_FILE} 2>&1
+  certbot renew --quiet --post-hook "nginx -s reload" >> ${CERTBOT_LOG_FILE} 2>&1
   echo "$(date): Certbot renew check completed" >> ${CERTBOT_LOG_FILE}
   sleep $(( RANDOM % 1800 + ${RENEW_INTERVAL} ))
 done
