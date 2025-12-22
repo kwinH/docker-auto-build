@@ -19,7 +19,7 @@ on:
 env:
   REGISTRY: ghcr.io  # 容器注册表（GitHub Container Registry）
   GITHUB_REPOSITORY: ${{ github.repository }}
-  GITHUB_REPOSITORY_LOWERCASE: ${{ github.repository_owner_lowercase }}/${{ github.event.repository.name }}
+  GITHUB_REPOSITORY_LOWERCASE: ${{ toJSON(github.repository).toLowerCase() }}
   IMAGE_NAME: ${{ vars.IMAGE_NAME || github.event.repository.name }}  # 优先使用仓库变量（Variables）中定义的 IMAGE_NAME，否则默认使用仓库名
 
 jobs:
