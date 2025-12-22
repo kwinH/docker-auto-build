@@ -13,7 +13,7 @@ RUN apk add --no-cache \
     && mkdir -p /var/log/certbot \
     && rm -rf /var/cache/apk/*
 
-# 创建证书续订脚本（在脚本内定义日志文件路径变量）
+# 创建证书续订脚本
 RUN cat > /usr/local/bin/certbot-renew.sh << 'EOF'
 #!/bin/sh
 # 脚本内定义日志文件路径变量（可直接修改此处调整日志路径）
@@ -27,8 +27,9 @@ while true; do
   echo "$(date): Certbot renew check completed" >> ${CERTBOT_LOG_FILE}
   sleep $(( RANDOM % 1800 + ${RENEW_INTERVAL} ))
 done
-EOF \
-    && chmod +x /usr/local/bin/certbot-renew.sh
+EOF
+
+RUN chmod +x /usr/local/bin/certbot-renew.sh
 
 # 设置工作目录
 WORKDIR /usr/share/nginx/html
